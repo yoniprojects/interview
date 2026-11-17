@@ -471,7 +471,7 @@ function trend(s){
   return o;
 }
 function waitText(){
-  var st=new Date(2026,9,20),n=new Date(),t=new Date(n.getFullYear(),n.getMonth(),n.getDate()),
+  var st=new Date(2026,10,9),n=new Date(),t=new Date(n.getFullYear(),n.getMonth(),n.getDate()),
   days=Math.max(0,Math.round((t-st)/864e5)),
   pl=function(x,w){return x+' '+w+(x===1?'':'s')},parts;
   if(days<7)return pl(days,'day');
