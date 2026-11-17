@@ -161,6 +161,10 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
 .m2{grid-column:auto}
 .d2{grid-column:span 2}
 }
+.wait{grid-column:1/-1!important;display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#FFF3DC,#FCE4D6)!important}
+.wait .ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#fff;font-size:1.4rem;flex:none;box-shadow:0 2px 8px rgba(140,100,70,.12)}
+.wait .lab{font-weight:700;color:#7A675C;font-size:.85rem}
+.wait .big{font:800 1.5rem var(--disp);color:var(--ink);line-height:1.2}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -466,6 +470,17 @@ function trend(s){
   o+='<text x="'+px+'" y="162" font-size="10" fill="#9A8478" font-weight="700">'+dl(s[0].d)+'</text><text x="396" y="162" font-size="10" fill="#9A8478" font-weight="700" text-anchor="end">'+dl(s[n-1].d)+'</text></svg>';
   return o;
 }
+function waitText(){
+  var st=new Date(2026,9,20),n=new Date(),t=new Date(n.getFullYear(),n.getMonth(),n.getDate()),
+  days=Math.max(0,Math.round((t-st)/864e5)),
+  pl=function(x,w){return x+' '+w+(x===1?'':'s')},parts;
+  if(days<7)return pl(days,'day');
+  var mo=(t.getFullYear()-st.getFullYear())*12+t.getMonth()-st.getMonth();
+  if(t.getDate()<st.getDate())mo--;
+  if(mo<1){var w=Math.floor(days/7),d=days%7;return pl(w,'week')+(d?' and '+pl(d,'day'):'')}
+  var a=new Date(st.getFullYear(),st.getMonth()+mo,st.getDate()),rem=Math.round((t-a)/864e5),wk=Math.floor(rem/7);
+  return pl(mo,'month')+(wk?' and '+pl(wk,'week'):'');
+}
 function viewHome(){
   var v=$('view'),m=myStats(),
   mineQ=S.questions.filter(function(q){return !q.archived&&(!q.about||q.about===user)}),
@@ -475,6 +490,7 @@ function viewHome(){
   miss=Object.keys(m.miss).map(function(k){return m.miss[k]}).sort(function(a,b){return b.n-a.n}).slice(0,5),
   bars=[['Answers written',pc(done,mineQ.length)],['Question practice',pc(m.qa,m.qo)],['Speed-round accuracy',pc(m.ta,m.to)],['Facts with answers',pc(facts,S.tech.length)]],
   left=mineQ.length-done,h='<div class="dash">';
+  h+='<div class="card wait"><div class="ico">⏳</div><div><div class="lab">You have been waiting</div><div class="big">'+waitText()+'</div></div></div>';
   h+='<div class="card stat m2"><div class="donut"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#EADFD2" stroke-width="12"/><circle cx="60" cy="60" r="52" fill="none" stroke="#4F9A84" stroke-width="12" stroke-linecap="round" stroke-dasharray="'+(C*m.pct/100).toFixed(1)+' '+C.toFixed(1)+'"/></svg><div class="c"><b>'+m.pct+'%</b><span>Overall progress</span></div></div></div>';
   h+='<div class="card stat"><div class="ico" style="background:#DDEBDD;color:#3F7A5A">'+ic(IC.p)+'</div><div class="num">'+m.n+'</div><div class="lab">Practice sessions</div></div>';
   h+='<div class="card stat"><div class="ico" style="background:#FCE4D6;color:#E0683A">'+ic(IC.t)+'</div><div class="num">'+fmtT(m.secs)+'</div><div class="lab">Speed-round time</div></div>';
