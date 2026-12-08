@@ -160,11 +160,37 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
 .dash{grid-template-columns:repeat(3,1fr)}
 .m2{grid-column:auto}
 .d2{grid-column:span 2}
+.dash .prog{grid-column:1;grid-row:2}
+.dash .s1{grid-column:1;grid-row:3}
+.dash .s2{grid-column:1;grid-row:4}
+.dash .calc{grid-column:2/4;grid-row:2/5;display:flex;flex-direction:column}
+.dash .calc .cal-g{flex:1;align-content:space-around}
+.cd{width:44px;height:44px;font-size:.95rem}
+.cal-g .cw{height:50px}
 }
 .wait{grid-column:1/-1!important;display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,#FFF3DC,#FCE4D6)!important}
 .wait .ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#fff;font-size:1.4rem;flex:none;box-shadow:0 2px 8px rgba(140,100,70,.12)}
 .wait .lab{font-weight:700;color:#7A675C;font-size:.85rem}
 .wait .big{font:800 1.5rem var(--disp);color:var(--ink);line-height:1.2}
+.cal-top{display:flex;gap:10px;margin:2px 0 14px}
+.cal-top>div{flex:1;background:var(--cream2);border-radius:18px;padding:10px 8px;text-align:center}
+.cal-top b{display:block;font:800 1.5rem/1.1 var(--disp)}
+.cal-top span{font-size:.75rem;color:var(--mu);font-weight:700}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-nav b{font:800 1rem var(--disp)}
+.cal-nav button{padding:6px 14px}
+.cal-nav button:disabled{opacity:.35;cursor:default}
+.cal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px 2px}
+.cal-g .h{text-align:center;font-size:.72rem;font-weight:800;color:var(--mu);padding-bottom:2px}
+.cal-g .cw{display:flex;align-items:center;justify-content:center;height:42px}
+.cd{display:flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;border-radius:50%;font-weight:700;font-size:.85rem;line-height:1;text-align:center;color:var(--mu)}
+.cd.on{background:var(--green);color:#fff;box-shadow:0 3px 8px rgba(95,160,136,.35)}
+.cd.mi{background:#FCE4D6;color:#C4493E}
+.cd.today{box-shadow:0 0 0 2.5px var(--amber);color:var(--ink)}
+.cd.today.on{color:#fff;box-shadow:0 0 0 2.5px var(--amber),0 3px 8px rgba(95,160,136,.35)}
+.cd.fut{opacity:.45}
+.cal-key{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:.78rem;color:var(--mu);font-weight:700}
+.cal-key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -173,7 +199,7 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
 <div class="app" id="app"></div>
 <script>
 var KEY='visaprep-data',UKEY='visaprep-user',NAMES=['Tom','Yoni'];
-var S={questions:[],tests:[],tech:[]},user=null,tab='home',run=null,histWho=null,adding=false,bulk=null,trun=null;
+var S={questions:[],tests:[],tech:[]},user=null,tab='home',run=null,histWho=null,adding=false,bulk=null,trun=null,anki=false,calM=0;
 try{var d=localStorage.getItem(KEY);if(d)S=JSON.parse(d);user=localStorage.getItem(UKEY)}catch(e){}
 if(NAMES.indexOf(user)<0)user=null;
 S.questions=S.questions||[];S.tests=S.tests||[];S.tech=S.tech||[];
@@ -230,7 +256,7 @@ function $(id){return document.getElementById(id)}
 function getQ(id){return S.questions.filter(function(x){return x.id===id})[0]}
 function login(n){anim=true;user=n;try{localStorage.setItem(UKEY,n)}catch(e){}tab='home';run=null;render()}
 function logout(){user=null;try{localStorage.removeItem(UKEY)}catch(e){}run=null;render()}
-function setTab(t){anim=true;tab=t;run=null;trun=null;bulk=null;histWho=null;render()}
+function setTab(t){anim=true;tab=t;run=null;trun=null;bulk=null;anki=false;histWho=null;render()}
 function syncLbl(){return sync==='live'?'🟢 Live':sync==='err'?'🔴 Offline':'⚪ Local only'}
 
 var BK='<svg class="stack" viewBox="0 0 150 110" aria-hidden="true"><rect x="16" y="76" width="122" height="28" rx="9" fill="#3F8A82"/><rect x="26" y="50" width="104" height="28" rx="9" fill="#7A5FA8"/><rect x="10" y="24" width="112" height="28" rx="9" fill="#F4E3CF"/><rect x="26" y="86" width="70" height="5" rx="2.5" fill="#fff" opacity=".35"/><rect x="38" y="60" width="52" height="5" rx="2.5" fill="#fff" opacity=".35"/><path d="M104 24h14v38l-7-6-7 6z" fill="#F4B24A"/></svg>';
@@ -252,6 +278,12 @@ function render(){
   if(bulk){var arr=list(bulk);h+='<div class="modal" onclick="if(event.target===this){bulk=null;render()}"><div class="in wide"><h2 style="font:800 1.6rem var(--disp);margin:0 0 4px">'+(bulk==='q'?'Edit all questions':'Edit all facts')+'</h2><p class="mu" style="margin:0 0 6px">Change any text, or tap ✕ to remove an item. Nothing is saved until you press Save.</p><div id="bl">';
     arr.forEach(function(x){h+='<div class="brow" data-id="'+x.id+'"><input class="bt" value="'+esc(x.text)+'">'+(bulk==='t'?'<input class="ba" value="'+esc(x.answer)+'">':'<select class="bs"><option value="">Both</option>'+NAMES.map(function(n){return '<option value="'+n+'"'+(x.about===n?' selected':'')+'>'+n+'</option>'}).join('')+'</select>')+'<button class="s" onclick="this.parentNode.classList.toggle(\'rm\')">✕</button></div>'});
     h+='</div><div class="row"><button class="b" onclick="saveBulk()">Save changes</button><button class="s" onclick="bulk=null;render()">Cancel</button></div></div></div>'}
+  if(anki){var nq=ankiRows('q').length,nt=ankiRows('t').length,skQ=ankiSkipped('q'),skT=ankiSkipped('t');
+    h+='<div class="modal" onclick="if(event.target===this){anki=false;render()}"><div class="in"><h2 style="font:800 1.6rem var(--disp);margin:0 0 6px">Export to Anki</h2><p class="mu" style="margin:0 0 10px">Downloads a text file that Anki imports as flashcards: the question on the front, the answer on the back.</p>'
+    +'<div class="row" style="flex-direction:column;align-items:stretch"><button class="b" '+(nq+nt?'':'disabled ')+'onclick="ankiDownload(\'all\')">Export both ('+(nq+nt)+' cards)</button><button '+(nq?'':'disabled ')+'onclick="ankiDownload(\'q\')">Questions only ('+nq+')</button><button '+(nt?'':'disabled ')+'onclick="ankiDownload(\'t\')">Technical only ('+nt+')</button></div>'
+    +((skQ||skT)?'<p class="mu" style="margin:12px 0 0;font-size:.85rem">Skipped (no answer yet): '+skQ+' question'+(skQ===1?'':'s')+', '+skT+' technical fact'+(skT===1?'':'s')+'. Archived questions are left out.</p>':'<p class="mu" style="margin:12px 0 0;font-size:.85rem">Archived questions are left out.</p>')
+    +'<details><summary>How to import</summary><ol class="mu" style="margin:8px 0 0;padding-left:20px;font-size:.88rem"><li>In Anki, choose <b>File → Import</b> and pick the downloaded .txt file.</li><li>Check the note type is <b>Basic</b> and press <b>Import</b>.</li><li>Cards land in the decks <b>Visa Prep::Questions</b> and <b>Visa Prep::Technical</b>. Re-importing later updates existing cards instead of duplicating them.</li></ol></details>'
+    +'<div class="row"><button class="s" onclick="anki=false;render()">Close</button></div></div></div>'}
   a.innerHTML=h;
   ({home:viewHome,q:viewQ,p:viewP,h:viewH,t:viewT})[tab]();
   if(adding&&$('nq'))$('nq').focus();
@@ -281,7 +313,7 @@ function viewQ(){
       theirsQ=act.filter(sub);
   if(!S.questions.length)h='<div class="card full"><b>No questions yet.</b><p class="mu">Tap the + to paste in your list.</p></div>';
   else{
-    h='<div class="card full" style="padding:12px 18px"><div class="row sp" style="margin:0"><span class="mu">'+act.length+' active question'+(act.length===1?'':'s')+'</span><button class="s" onclick="bulk=\'q\';render()">✏️ Edit all questions</button></div></div>';
+    h='<div class="card full" style="padding:12px 18px"><div class="row sp" style="margin:0"><span class="mu">'+act.length+' active question'+(act.length===1?'':'s')+'</span><span class="row" style="margin:0"><button class="s" onclick="anki=true;render()">🧠 Export to Anki</button><button class="s" onclick="bulk=\'q\';render()">✏️ Edit all questions</button></span></div></div>';
     h+=qHead('To answer',todo.length);
     h+=todo.length?todo.map(function(q){return qCard(q,o)}).join(''):'<div class="card full"><p class="mu" style="margin:0">All caught up 🎉</p></div>';
     if(done.length)h+=qHead('Answered',done.length)+done.map(function(q){return qCard(q,o)}).join('');
@@ -325,6 +357,27 @@ function saveA(id,b){var v=$('a'+id).value.trim();getQ(id).answers[user]=v;save(
 function editQ(id){var q=getQ(id),t=prompt('Edit question',q.text);if(t&&t.trim()){q.text=t.trim();save();if(db)db.collection('visaprep_questions').doc(id).update({text:q.text}).catch(fbErr);render()}}
 function delQ(id){if(confirm('Delete this question and both answers?')){S.questions=S.questions.filter(function(x){return x.id!==id});save();if(db)db.collection('visaprep_questions').doc(id).delete().catch(fbErr);render()}}
 
+/* ===== Mastery: known = answered correctly 3 times in a row ===== */
+var KNOWN_AT=3;
+function streakMap(tech){
+  var m={};
+  S.tests.filter(function(t){return t.user===user&&(t.kind==='tech')===tech}).sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(t){
+    t.items.forEach(function(x){m[x.qid]=x.ok?(m[x.qid]||0)+1:0});
+  });
+  return m;
+}
+function relQ(){var o=other();return S.questions.filter(function(q){return !q.archived&&(!q.about||q.about===o)})}
+function mastery(){
+  var sq=streakMap(false),st=streakMap(true),rq=relQ();
+  return {sq:sq,st:st,nq:rq.length,nt:S.tech.length,
+    kq:rq.filter(function(q){return (sq[q.id]||0)>=KNOWN_AT}).length,
+    kt:S.tech.filter(function(f){return (st[f.id]||0)>=KNOWN_AT}).length};
+}
+/* weighted pick without replacement: known items are half as likely */
+function wpick(arr,n,known){
+  return arr.map(function(x){return {x:x,k:Math.pow(Math.random(),known(x)?2:1)}}).sort(function(a,b){return b.k-a.k}).slice(0,n).map(function(o){return o.x});
+}
+
 function pool(){var o=other();return S.questions.filter(function(q){return !q.archived&&(!q.about||q.about===o)&&(q.about?has(q,o):anyAns(q))})}
 function viewP(){
   var v=$('view'),o=other();
@@ -346,8 +399,8 @@ function viewP(){
   v.innerHTML=h+'<div class="row"><button class="s" onclick="if(confirm(\'Quit this test?\')){run=null;render()}">Quit test</button></div>';
 }
 function startT(){
-  var p=pool(),n=Math.max(1,Math.min(p.length,parseInt($('cnt').value)||1)),o=other();
-  for(var i=p.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=p[i];p[i]=p[j];p[j]=t}
+  var p=pool(),n=Math.max(1,Math.min(p.length,parseInt($('cnt').value)||1)),o=other(),sq=streakMap(false);
+  p=wpick(p,n,function(q){return (sq[q.id]||0)>=KNOWN_AT});
   run={i:0,shown:false,items:p.slice(0,n).map(function(q){return{qid:q.id,q:q.text,ab:q.about||'',ref:refAns(q,user),mine:'',ok:null}})};
   render();
 }
@@ -398,7 +451,7 @@ function viewT(){
   }
   var rd=S.tech.filter(function(f){return f.answer});
   h='<div class="big blue full"><span class="tag">⚡ Speed round</span><h2>'+(rd.length?'Drill your facts':S.tech.length?'Add answers first':'No facts yet')+'</h2>';
-  if(rd.length)h+='<label>How many facts?</label><input id="tcnt" type="number" min="1" max="'+rd.length+'" value="'+Math.min(10,rd.length)+'"><div class="row"><button class="b" onclick="startTech()">Start round</button><button onclick="bulk=\'t\';render()">✏️ Edit all</button></div>';
+  if(rd.length)h+='<label>How many facts?</label><input id="tcnt" type="number" min="1" max="'+rd.length+'" value="'+Math.min(10,rd.length)+'"><div class="row"><button class="b" onclick="startTech()">Start round</button><button onclick="bulk=\'t\';render()">✏️ Edit all</button><button onclick="anki=true;render()">🧠 Export to Anki</button></div>';
   else if(S.tech.length)h+='<p style="margin:0">Facts without an answer can’t be practiced yet.</p><div class="row"><button class="b" onclick="bulk=\'t\';render()">✏️ Edit all</button></div>';
   else h+='<p style="margin:0">Tap the + and add lines like: <b>Wedding date | 14 June 2023</b></p>';
   h+='</div>';
@@ -406,8 +459,8 @@ function viewT(){
   v.innerHTML=h;
 }
 function startTech(){
-  var p=S.tech.filter(function(f){return f.answer}),n=Math.max(1,Math.min(p.length,parseInt($('tcnt').value)||1));
-  for(var i=p.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=p[i];p[i]=p[j];p[j]=t}
+  var p=S.tech.filter(function(f){return f.answer}),n=Math.max(1,Math.min(p.length,parseInt($('tcnt').value)||1)),st=streakMap(true);
+  p=wpick(p,n,function(f){return (st[f.id]||0)>=KNOWN_AT});
   trun={i:0,shown:false,start:Date.now(),items:p.slice(0,n).map(function(f){return{qid:f.id,q:f.text,ref:f.answer,mine:'',ok:null}})};render();
 }
 function tCheck(){var it=trun.items[trun.i];it.mine=$('tans').value.trim();it.ok=!!norm(it.mine)&&norm(it.mine)===norm(it.ref);trun.shown=true;render()}
@@ -433,6 +486,41 @@ function viewH(){
   v.innerHTML=h;
 }
 
+/* ===== Anki export (tab-separated text file, Basic note type) ===== */
+function ankiTxt(s){return esc(String(s||'').trim()).replace(/\t/g,' ').replace(/\r?\n/g,'<br>')}
+function ankiBack(q){
+  if(q.about)return has(q,q.about)?q.answers[q.about]:'';
+  var t=has(q,'Tom'),y=has(q,'Yoni');
+  if(t&&y)return q.answers.Tom.trim()===q.answers.Yoni.trim()?q.answers.Tom:'Tom: '+q.answers.Tom+'\n\nYoni: '+q.answers.Yoni;
+  return t?q.answers.Tom:y?q.answers.Yoni:'';
+}
+function ankiRows(k){
+  var rows=[];
+  if(k==='q')S.questions.forEach(function(q){
+    if(q.archived)return;var b=ankiBack(q);if(!b.trim())return;
+    rows.push([(q.about?'[About '+q.about+'] ':'')+q.text,b,'Visa Prep::Questions','visa-prep questions'+(q.about?' about_'+q.about:''),'visaprep-q-'+q.id]);
+  });
+  else S.tech.forEach(function(f){
+    if(!(f.answer||'').trim())return;
+    rows.push([f.text,f.answer,'Visa Prep::Technical','visa-prep technical','visaprep-t-'+f.id]);
+  });
+  return rows;
+}
+function ankiSkipped(k){
+  return k==='q'?S.questions.filter(function(q){return !q.archived}).length-ankiRows('q').length:S.tech.length-ankiRows('t').length;
+}
+function ankiDownload(k){
+  var rows=(k==='q'||k==='all'?ankiRows('q'):[]).concat(k==='t'||k==='all'?ankiRows('t'):[]);
+  if(!rows.length)return;
+  var out='#separator:tab\n#html:true\n#notetype:Basic\n#deck column:3\n#tags column:4\n#guid column:5\n'
+   +rows.map(function(r){return [ankiTxt(r[0]),ankiTxt(r[1]),r[2],r[3],r[4]].join('\t')}).join('\n')+'\n';
+  var name='visa-prep-anki-'+(k==='all'?'all':k==='q'?'questions':'technical')+'.txt';
+  var blob=new Blob([out],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(url)},500);
+  anki=false;render();
+}
+
 function pc(a,b){return b?Math.round(a/b*100):0}
 function myStats(){
   var mine=S.tests.filter(function(t){return t.user===user}).sort(function(a,b){return a.date<b.date?-1:1}),
@@ -453,7 +541,7 @@ function myStats(){
 }
 function homeHead(){
   var hr=new Date().getHours(),g=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening',m=myStats();
-  return [g+', '+user+' 👋',!m.n?'Let’s get started — write your answers, then practice.':m.pct>=70?'You’re on track! Keep going.':'Keep practicing — every round helps.'];
+  return [g+', '+user+' 👋',!m.n?'Let’s get started — write your answers, then practice.':(function(){var k=mastery();return pc(k.kq+k.kt,k.nq+k.nt)>=70})()?'You’re on track! Keep going.':'Keep practicing — every round helps.'];
 }
 function trend(s){
   if(s.length<2)return '<p class="mu" style="margin:24px 0">Complete at least two tests to see your trend.</p>';
@@ -481,6 +569,44 @@ function waitText(){
   var a=new Date(st.getFullYear(),st.getMonth()+mo,st.getDate()),rem=Math.round((t-a)/864e5),wk=Math.floor(rem/7);
   return pl(mo,'month')+(wk?' and '+pl(wk,'week'):'');
 }
+/* ===== Practice calendar + streak ===== */
+function dkey(d){return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+function practiceMap(){
+  var m={};
+  S.tests.forEach(function(t){if(t.user!==user||!t.date)return;var k=dkey(new Date(t.date));m[k]=(m[k]||0)+1});
+  return m;
+}
+function dayDiff(a,b){return Math.round((b-a)/864e5)}
+function streaks(m){
+  var keys=Object.keys(m).map(function(k){var p=k.split('-');return new Date(+p[0],+p[1]-1,+p[2])}).sort(function(a,b){return a-b});
+  var best=0,run=0,prev=null;
+  keys.forEach(function(d){run=prev&&dayDiff(prev,d)===1?run+1:1;if(run>best)best=run;prev=d});
+  var now=new Date(),t=new Date(now.getFullYear(),now.getMonth(),now.getDate()),cur=0,c=new Date(t);
+  if(!m[dkey(c)])c.setDate(c.getDate()-1);
+  while(m[dkey(c)]){cur++;c.setDate(c.getDate()-1)}
+  return {cur:cur,best:best,today:!!m[dkey(t)],first:keys[0]||null,total:keys.length};
+}
+function calNav(n){calM=Math.min(0,calM+n);render()}
+function calCard(){
+  var m=practiceMap(),st=streaks(m),now=new Date(),t=new Date(now.getFullYear(),now.getMonth(),now.getDate()),
+  f=new Date(t.getFullYear(),t.getMonth()+calM,1),days=new Date(f.getFullYear(),f.getMonth()+1,0).getDate(),
+  inMonth=0,i,d,cls,h;
+  for(i=1;i<=days;i++)if(m[dkey(new Date(f.getFullYear(),f.getMonth(),i))])inMonth++;
+  h='<div class="card m2 d2 calc"><div class="ct">Daily practice</div><div class="cal-top"><div><b>🔥 '+st.cur+'</b><span>Current streak</span></div><div><b>🏆 '+st.best+'</b><span>Best streak</span></div><div><b>'+inMonth+'</b><span>Days this month</span></div></div>';
+  h+='<p class="mu" style="margin:0 0 12px;font-size:.9rem">'+(st.today?(st.cur>1?'Nice — you practiced today. '+st.cur+' days in a row!':'You practiced today. Come back tomorrow to start a streak.'):st.cur>0?'Practice today to keep your '+st.cur+'-day streak alive.':'Complete a practice test or speed round today to start a streak.')+'</p>';
+  h+='<div class="cal-nav"><button class="s" onclick="calNav(-1)" aria-label="Previous month">‹</button><b>'+f.toLocaleDateString(undefined,{month:'long',year:'numeric'})+'</b><button class="s" onclick="calNav(1)" aria-label="Next month"'+(calM>=0?' disabled':'')+'>›</button></div><div class="cal-g">';
+  for(i=0;i<7;i++)h+='<div class="h">'+new Date(2023,0,1+i).toLocaleDateString(undefined,{weekday:'narrow'})+'</div>';
+  for(i=0;i<f.getDay();i++)h+='<div class="cw"></div>';
+  for(i=1;i<=days;i++){
+    d=new Date(f.getFullYear(),f.getMonth(),i);var k=dkey(d),n=m[k]||0;
+    cls=n?'on':d>t?'fut':(st.first&&d>=st.first&&d<t)?'mi':'';
+    if(d.getTime()===t.getTime())cls+=' today';
+    h+='<div class="cw"><span class="cd '+cls+'"'+(n?' title="'+n+' session'+(n>1?'s':'')+'"':'')+'>'+i+'</span></div>';
+  }
+  h+='</div><div class="cal-key"><span><i style="background:var(--green)"></i>Practiced</span><span><i style="background:#F2B9A0"></i>Missed</span><span><i style="border:2px solid var(--amber)"></i>Today</span></div></div>';
+  return h;
+}
+
 function viewHome(){
   var v=$('view'),m=myStats(),
   mineQ=S.questions.filter(function(q){return !q.archived&&(!q.about||q.about===user)}),
@@ -491,9 +617,11 @@ function viewHome(){
   bars=[['Answers written',pc(done,mineQ.length)],['Question practice',pc(m.qa,m.qo)],['Speed-round accuracy',pc(m.ta,m.to)],['Facts with answers',pc(facts,S.tech.length)]],
   left=mineQ.length-done,h='<div class="dash">';
   h+='<div class="card wait"><div class="ico">⏳</div><div><div class="lab">You have been waiting</div><div class="big">'+waitText()+'</div></div></div>';
-  h+='<div class="card stat m2"><div class="donut"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#EADFD2" stroke-width="12"/><circle cx="60" cy="60" r="52" fill="none" stroke="#4F9A84" stroke-width="12" stroke-linecap="round" stroke-dasharray="'+(C*m.pct/100).toFixed(1)+' '+C.toFixed(1)+'"/></svg><div class="c"><b>'+m.pct+'%</b><span>Overall progress</span></div></div></div>';
-  h+='<div class="card stat"><div class="ico" style="background:#DDEBDD;color:#3F7A5A">'+ic(IC.p)+'</div><div class="num">'+m.n+'</div><div class="lab">Practice sessions</div></div>';
-  h+='<div class="card stat"><div class="ico" style="background:#FCE4D6;color:#E0683A">'+ic(IC.t)+'</div><div class="num">'+fmtT(m.secs)+'</div><div class="lab">Speed-round time</div></div>';
+  var ms=mastery(),pb=function(l,k,n){var q=pc(k,n);return '<div class="bar"><div class="r"><span>'+l+'</span><span>'+k+' of '+n+' · '+q+'%</span></div><div class="tr"><div class="fl" style="width:'+q+'%"></div></div></div>'};
+  h+='<div class="card m2 prog"><div class="ct">Overall progress</div>'+pb('Questions',ms.kq,ms.nq)+pb('Technical',ms.kt,ms.nt)+'<p class="mu" style="margin:10px 0 0;font-size:.82rem">A question counts as known once you get it right '+KNOWN_AT+' times in a row. A miss resets it.</p></div>';
+  h+='<div class="card stat s1"><div class="ico" style="background:#DDEBDD;color:#3F7A5A">'+ic(IC.p)+'</div><div class="num">'+m.n+'</div><div class="lab">Practice sessions</div></div>';
+  h+='<div class="card stat s2"><div class="ico" style="background:#FCE4D6;color:#E0683A">'+ic(IC.t)+'</div><div class="num">'+fmtT(m.secs)+'</div><div class="lab">Speed-round time</div></div>';
+  h+=calCard();
   h+='<div class="card m2 d2"><div class="ct">Your progress</div>'+trend(m.series)+'</div>';
   h+='<div class="card m2"><div class="ct">Focus areas</div>'+bars.map(function(b){return '<div class="bar"><div class="r"><span>'+b[0]+'</span><span>'+b[1]+'%</span></div><div class="tr"><div class="fl" style="width:'+b[1]+'%"></div></div></div>'}).join('')+'</div>';
   h+='<div class="card m2 d2"><div class="ct">Needs review</div>'+(miss.length?miss.map(function(x){return '<div class="miss"><span>'+esc(x.q)+'</span><span class="res" style="background:var(--red);white-space:nowrap">'+x.n+'× missed</span></div>'}).join(''):'<p class="mu" style="margin:0">Nothing to review yet — missed questions will show up here.</p>')+'</div>';
