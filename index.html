@@ -444,9 +444,9 @@ function viewT(){
     var it=trun.items[trun.i];
     h='<div class="big blue full"><span class="tag">Fact '+(trun.i+1)+' of '+trun.items.length+'</span><h2>'+esc(it.q)+'</h2>';
     if(!trun.shown)h+='<input id="tans" autocomplete="off" placeholder="Type your answer, press Enter" onkeydown="if(event.key===\'Enter\'){event.preventDefault();tCheck()}"><div class="row"><button class="b" onclick="tCheck()">Check</button></div></div>';
-    else h+='<span class="res" style="background:'+(it.ok?'var(--green)':'var(--red)')+'">'+(it.ok?'Correct':'Not quite')+'</span><div class="box"><b>'+esc(it.ref)+'</b>'+(it.ok?'':'\nYou wrote: '+(esc(it.mine)||'—'))+'</div><div class="row"><button class="b" id="tnext" onclick="tNext()">Next ▶</button>'+(it.ok?'':'<button onclick="trun.items[trun.i].ok=true;tNext()">I was right</button>')+'</div></div>';
+    else h+='<p class="mu" style="margin:0 0 6px">Compare, then mark it yourself.</p><div class="cmp"><div><div class="lbl">Your answer</div><div class="box">'+(esc(it.mine)||'—')+'</div></div><div><div class="lbl">Correct answer</div><div class="box"><b>'+esc(it.ref)+'</b></div></div></div><div class="row"><button class="b" id="tright" onclick="tMark(true)" style="background:var(--green)">✓ Correct</button><button class="b" id="twrong" onclick="tMark(false)" style="background:var(--red)">✗ Incorrect</button></div><p class="mu" style="margin:8px 0 0;font-size:.8rem">Shortcuts: C or Y = correct, X or N = incorrect</p></div>';
     v.innerHTML=h+'<div class="row full"><button class="s" onclick="if(confirm(\'Quit this round?\')){trun=null;render()}">Quit round</button></div>';
-    setTimeout(function(){var e=$('tans')||$('tnext');if(e)e.focus()},30);
+    setTimeout(function(){var e=$('tans');if(e)e.focus()},30);
     return;
   }
   var rd=S.tech.filter(function(f){return f.answer});
@@ -463,7 +463,14 @@ function startTech(){
   p=wpick(p,n,function(f){return (st[f.id]||0)>=KNOWN_AT});
   trun={i:0,shown:false,start:Date.now(),items:p.slice(0,n).map(function(f){return{qid:f.id,q:f.text,ref:f.answer,mine:'',ok:null}})};render();
 }
-function tCheck(){var it=trun.items[trun.i];it.mine=$('tans').value.trim();it.ok=!!norm(it.mine)&&norm(it.mine)===norm(it.ref);trun.shown=true;render()}
+function tCheck(){var it=trun.items[trun.i];it.mine=$('tans').value.trim();it.ok=null;trun.shown=true;render()}
+function tMark(v){if(!trun||!trun.shown||trun.i>=trun.items.length)return;trun.items[trun.i].ok=!!v;tNext()}
+document.addEventListener('keydown',function(e){
+  if(!trun||!trun.shown||trun.i>=trun.items.length||e.ctrlKey||e.metaKey||e.altKey)return;
+  var k=e.key.toLowerCase();
+  if(k==='c'||k==='y'||k==='1'){e.preventDefault();tMark(true)}
+  else if(k==='x'||k==='n'||k==='2'){e.preventDefault();tMark(false)}
+});
 function tNext(){
   trun.i++;trun.shown=false;
   if(trun.i>=trun.items.length){trun.secs=Math.round((Date.now()-trun.start)/1000);var t={id:uid(),user:user,vs:'Technical',kind:'tech',secs:trun.secs,date:new Date().toISOString(),items:trun.items};S.tests.push(t);save();cT(t)}
