@@ -160,6 +160,12 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
 .dash{grid-template-columns:repeat(3,1fr)}
 .m2{grid-column:auto}
 .d2{grid-column:span 2}
+.dash .wait{grid-column:1!important;grid-row:1}
+.dash .race{grid-column:2/4;grid-row:1;padding:14px 18px}
+.dash .race .ct{margin-bottom:2px}
+.dash .race .race-head{font-size:1.1rem;margin-bottom:2px}
+.dash .race .pit{height:104px;margin-top:4px}
+.dash .race .race-sub{margin-top:2px}
 .dash .prog{grid-column:1;grid-row:2}
 .dash .s1{grid-column:1;grid-row:3}
 .dash .s2{grid-column:1;grid-row:4}
@@ -191,6 +197,20 @@ body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;bac
 .cd.fut{opacity:.45}
 .cal-key{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:.78rem;color:var(--mu);font-weight:700}
 .cal-key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.race{grid-column:1/-1}
+.race-head{font:800 1.35rem var(--disp);margin:0 0 10px}
+.climb{display:flex;gap:18px}
+.rc{flex:1;min-width:0;text-align:center}
+.rc-t{font-weight:800;font-size:.95rem}.rc-m{font-size:.8rem;font-weight:800;color:var(--mu)}
+.pit{display:flex;justify-content:center;align-items:flex-end;gap:22px;height:160px;border-bottom:3px solid #EADFD2;margin-top:8px}
+.pb{width:52px;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.pb em{font-style:normal;margin-bottom:2px;min-height:1.3em}
+.pav{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;box-shadow:0 3px 8px rgba(0,0,0,.2);margin-bottom:-6px;z-index:1}
+.pbar{width:100%;min-height:6px;border-radius:14px 14px 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:8px;color:#fff;font-weight:800;transition:height .6s ease}
+.pb.rt .pav,.pb.rt .pbar{background:var(--blue)}.pb.ry .pav,.pb.ry .pbar{background:var(--orange)}
+.pn{display:flex;justify-content:center;gap:22px;margin-top:6px;font-size:.78rem;font-weight:800}
+.pn span{width:52px;display:flex;justify-content:center;white-space:nowrap}.pn .rt{color:var(--blue)}.pn .ry{color:var(--orange)}
+.race-sub{font-size:.76rem;color:var(--mu);font-weight:700;margin-top:4px}
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -359,16 +379,16 @@ function delQ(id){if(confirm('Delete this question and both answers?')){S.questi
 
 /* ===== Mastery: known = answered correctly 3 times in a row ===== */
 var KNOWN_AT=3;
-function streakMap(tech){
-  var m={};
-  S.tests.filter(function(t){return t.user===user&&(t.kind==='tech')===tech}).sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(t){
+function streakMap(tech,u){
+  var m={};u=u||user;
+  S.tests.filter(function(t){return t.user===u&&(t.kind==='tech')===tech}).sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(t){
     t.items.forEach(function(x){m[x.qid]=x.ok?(m[x.qid]||0)+1:0});
   });
   return m;
 }
-function relQ(){var o=other();return S.questions.filter(function(q){return !q.archived&&(!q.about||q.about===o)})}
-function mastery(){
-  var sq=streakMap(false),st=streakMap(true),rq=relQ();
+function relQ(u){var o=u?(u==='Tom'?'Yoni':'Tom'):other();return S.questions.filter(function(q){return !q.archived&&(!q.about||q.about===o)})}
+function mastery(u){
+  var sq=streakMap(false,u),st=streakMap(true,u),rq=relQ(u);
   return {sq:sq,st:st,nq:rq.length,nt:S.tech.length,
     kq:rq.filter(function(q){return (sq[q.id]||0)>=KNOWN_AT}).length,
     kt:S.tech.filter(function(f){return (st[f.id]||0)>=KNOWN_AT}).length};
@@ -578,9 +598,9 @@ function waitText(){
 }
 /* ===== Practice calendar + streak ===== */
 function dkey(d){return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
-function practiceMap(){
-  var m={};
-  S.tests.forEach(function(t){if(t.user!==user||!t.date)return;var k=dkey(new Date(t.date));m[k]=(m[k]||0)+1});
+function practiceMap(u){
+  var m={};u=u||user;
+  S.tests.forEach(function(t){if(t.user!==u||!t.date)return;var k=dkey(new Date(t.date));m[k]=(m[k]||0)+1});
   return m;
 }
 function dayDiff(a,b){return Math.round((b-a)/864e5)}
@@ -614,6 +634,32 @@ function calCard(){
   return h;
 }
 
+/* ===== Race: Tom vs Yoni ===== */
+function raceCol(title,sub,v){
+  var mx=Math.max(v.Tom,v.Yoni,1),lead=v.Tom===v.Yoni?null:v.Tom>v.Yoni?'Tom':'Yoni',
+  msg=!v.Tom&&!v.Yoni?'No one has started':lead?(lead===user?'You lead':lead+' leads')+' by '+Math.abs(v.Tom-v.Yoni):'Neck and neck',
+  h='<div class="rc"><div class="rc-t">'+title+'</div><div class="rc-m">'+msg+'</div><div class="pit">';
+  NAMES.forEach(function(n){
+    var p=Math.round(v[n]/mx*100);
+    h+='<div class="pb '+(n==='Tom'?'rt':'ry')+'"><em>'+(lead===n?'👑':'')+'</em><div class="pav">'+n[0]+'</div><div class="pbar" style="height:calc('+p+'% - 40px)">'+v[n]+'</div></div>';
+  });
+  h+='</div><div class="pn"><span class="rt">Tom'+(user==='Tom'?' (you)':'')+'</span><span class="ry">Yoni'+(user==='Yoni'?' (you)':'')+'</span></div><div class="race-sub">'+sub+'</div></div>';
+  return h;
+}
+function raceCard(){
+  var mT=mastery('Tom'),mY=mastery('Yoni'),c={Tom:mT.kq+mT.kt,Yoni:mY.kq+mY.kt},
+  sT=streaks(practiceMap('Tom')),sY=streaks(practiceMap('Yoni')),
+  st={Tom:sT.cur,Yoni:sY.cur},
+  pts={Tom:0,Yoni:0};
+  if(c.Tom!==c.Yoni)pts[c.Tom>c.Yoni?'Tom':'Yoni']++;
+  if(st.Tom!==st.Yoni)pts[st.Tom>st.Yoni?'Tom':'Yoni']++;
+  var head=pts.Tom===pts.Yoni?(c.Tom||c.Yoni||st.Tom||st.Yoni?'It’s a tie so far':'Ready, set…'):(pts.Tom>pts.Yoni?'Tom':'Yoni')+' is winning '+Math.max(pts.Tom,pts.Yoni)+'–'+Math.min(pts.Tom,pts.Yoni);
+  return '<div class="card race"><div class="ct">🏁 The Race</div><div class="race-head">'+head+'</div><div class="climb">'
+   +raceCol('Questions known','Right '+KNOWN_AT+' times in a row · out of Tom '+(mT.nq+mT.nt)+', Yoni '+(mY.nq+mY.nt),c)
+   +raceCol('Daily streak','Best: Tom '+sT.best+' · Yoni '+sY.best,st)
+   +'</div></div>';
+}
+
 function viewHome(){
   var v=$('view'),m=myStats(),
   mineQ=S.questions.filter(function(q){return !q.archived&&(!q.about||q.about===user)}),
@@ -624,6 +670,7 @@ function viewHome(){
   bars=[['Answers written',pc(done,mineQ.length)],['Question practice',pc(m.qa,m.qo)],['Speed-round accuracy',pc(m.ta,m.to)],['Facts with answers',pc(facts,S.tech.length)]],
   left=mineQ.length-done,h='<div class="dash">';
   h+='<div class="card wait"><div class="ico">⏳</div><div><div class="lab">You have been waiting</div><div class="big">'+waitText()+'</div></div></div>';
+  h+=raceCard();
   var ms=mastery(),pb=function(l,k,n){var q=pc(k,n);return '<div class="bar"><div class="r"><span>'+l+'</span><span>'+k+' of '+n+' · '+q+'%</span></div><div class="tr"><div class="fl" style="width:'+q+'%"></div></div></div>'};
   h+='<div class="card m2 prog"><div class="ct">Overall progress</div>'+pb('Questions',ms.kq,ms.nq)+pb('Technical',ms.kt,ms.nt)+'<p class="mu" style="margin:10px 0 0;font-size:.82rem">A question counts as known once you get it right '+KNOWN_AT+' times in a row. A miss resets it.</p></div>';
   h+='<div class="card stat s1"><div class="ico" style="background:#DDEBDD;color:#3F7A5A">'+ic(IC.p)+'</div><div class="num">'+m.n+'</div><div class="lab">Practice sessions</div></div>';
