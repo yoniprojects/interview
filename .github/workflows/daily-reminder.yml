@@ -1,0 +1,32 @@
+name: Daily practice reminder
+
+on:
+  schedule:
+    # Reminders at 7:00, 18:00 and 23:00 Israel time. Each has two UTC times
+    # (winter / summer); the script only sends when the Israel hour matches.
+    - cron: '10 5 * * *'
+    - cron: '10 4 * * *'
+    - cron: '10 16 * * *'
+    - cron: '10 15 * * *'
+    - cron: '10 21 * * *'
+    - cron: '10 20 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'Send now, ignoring the time check'
+        type: boolean
+        default: true
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save firebase-admin@12
+      - run: node scripts/send-reminder.js
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          FORCE: ${{ inputs.force }}
