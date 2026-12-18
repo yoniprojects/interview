@@ -2,12 +2,13 @@
 const admin = require('firebase-admin');
 
 const TZ = 'Asia/Jerusalem';
-// Israel-time hour -> which reminder to send
-const SLOTS = {
-  7:  { everyone: true,  body: () => "Don't forget your daily practice 💪" },
-  18: { everyone: false, body: (n) => n > 0 ? `You haven't practiced yet today. Keep your ${n}-day streak alive 🔥` : "Don't forget your daily practice. You haven't done it yet." },
-  23: { everyone: false, body: (n) => n > 0 ? `Final chance! Practice now to save your ${n}-day streak 🔥` : 'Final chance to practice today!' }
-};
+// Reminder windows by Israel-time hour (from <= hour < to). GitHub's scheduler
+// can start jobs late, so each reminder may go out any time inside its window.
+const SLOTS = [
+  { id: 'morning', from: 7,  to: 12, everyone: true,  body: () => "Don't forget your daily practice 💪" },
+  { id: 'evening', from: 18, to: 22, everyone: false, body: (n) => n > 0 ? `You haven't practiced yet today. Keep your ${n}-day streak alive 🔥` : "Don't forget your daily practice. You haven't done it yet." },
+  { id: 'final',   from: 23, to: 24, everyone: false, body: (n) => n > 0 ? `Final chance! Practice now to save your ${n}-day streak 🔥` : 'Final chance to practice today!' }
+];
 const FORCE = process.env.FORCE === 'true';
 
 admin.initializeApp({
@@ -25,9 +26,10 @@ const addDays = (key, n) => {
 };
 
 (async () => {
-  const slot = FORCE ? SLOTS[7] : SLOTS[hourNow()];
+  const h = hourNow();
+  const slot = FORCE ? { ...SLOTS[0], id: 'force' } : SLOTS.find((x) => h >= x.from && h < x.to);
   if (!slot) {
-    console.log(`Israel hour is ${hourNow()}, no reminder scheduled. Skipping.`);
+    console.log(`Israel hour is ${h}, no reminder window. Skipping.`);
     return;
   }
 
@@ -55,6 +57,11 @@ const addDays = (key, n) => {
       console.log(`${user} already practiced today, skipping.`);
       continue;
     }
+    const sentRef = db.collection('visaprep_sent').doc(`${today}_${slot.id}_${doc.id}`);
+    if (!FORCE && (await sentRef.get()).exists) {
+      console.log(`${user}: ${slot.id} reminder already sent today, skipping.`);
+      continue;
+    }
     const n = streakFor(user);
     const body = slot.body(n);
     try {
@@ -63,7 +70,8 @@ const addDays = (key, n) => {
         data: { title: 'Visa Interview Prep', body },
         webpush: { headers: { Urgency: 'high', TTL: '43200' } }
       });
-      console.log(`Sent to ${user}.`);
+      console.log(`Sent ${slot.id} reminder to ${user}.`);
+      if (!FORCE) await sentRef.set({ at: Date.now() });
     } catch (e) {
       console.error(`Failed for ${user}: ${e.code}`);
       if (e.code === 'messaging/registration-token-not-registered' || e.code === 'messaging/invalid-registration-token') {
